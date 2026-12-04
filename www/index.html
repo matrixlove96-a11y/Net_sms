@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>وفا نت Pro | نظام الإدارة</title>
+    <style>
+        :root {
+            --bg: #f0f2f5;
+            --primary: #4361ee;
+            --success: #2ec4b6;
+            --danger: #e63946;
+            --warning: #ff9f1c;
+            --text: #2b2d42;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 12px;
+            line-height: 1.6;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+            margin-bottom: 15px;
+        }
+
+        .total-debt-box {
+            background: linear-gradient(135deg, #4361ee, #3a0ca3);
+            color: white;
+            padding: 20px;
+            border-radius: 20px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .total-debt-box span { font-size: 2rem; font-weight: bold; display: block; }
+
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin: 5px 0;
+            border-radius: 10px;
+            border: 1px solid #ddd;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        button {
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            color: white;
+            transition: 0.2s;
+        }
+
+        button:active { transform: scale(0.98); }
+
+        .btn-primary { background: var(--primary); }
+        .btn-success { background: var(--success); }
+        .btn-danger { background: var(--danger); }
+        .btn-warning { background: var(--warning); }
+        .btn-outline { background: #6c757d; }
+
+        .client-row {
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-right: 5px solid var(--primary);
+        }
+
+        .balance-val { color: var(--danger); font-weight: bold; font-size: 1.2rem; }
+
+        pre {
+            background: #eee;
+            padding: 8px;
+            border-radius: 5px;
+            font-size: 12px;
+            color: #333;
+        }
+
+        #customer-page {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg);
+            z-index: 1000;
+            padding: 15px;
+            overflow-y: auto;
+            box-sizing: border-box;
+        }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    </style>
+</head>
+<body>
+
+<div id="main-ui">
+    <div class="total-debt-box">
+        <small>إجمالي الديون المطلوبة</small>
+        <span id="grand-total">0</span> شيكل
+    </div>
+
+    <div class="card">
+        <h3>📦 المخزن والتحكم</h3>
+        <div class="grid-2">
+            <div style="text-align:center; background:#f8f9fa; padding:10px; border-radius:10px;">
+                متاح: <b id="st-avail" style="color:green">0</b>
+            </div>
+            <div style="text-align:center; background:#f8f9fa; padding:10px; border-radius:10px;">
+                مباع: <b id="st-sold" style="color:red">0</b>
+            </div>
+        </div>
+        
+        <button class="btn-success" style="margin-top:10px;" onclick="document.getElementById('txt-input').click()">📥 شحن كروت (TXT)</button>
+        <input type="file" id="txt-input" accept=".txt" style="display:none" onchange="loadTXT(this)">
+        
+        <div class="grid-2">
+            <button class="btn-warning" onclick="exportBackup()">📤 حفظ نسخة</button>
+            <button class="btn-outline" onclick="document.getElementById('import-input').click()">📥 استرجاع</button>
+        </div>
+        <input type="file" id="import-input" accept=".json" style="display:none" onchange="importBackup(this)">
+        
+        <button class="btn-danger" style="margin-top:10px; font-size:13px;" onclick="clearAllData()">⚠️ حذف شامل للبيانات</button>
+    </div>
+
+    <div class="card">
+        <h3>🛒 بيع سريع</h3>
+        <input type="text" id="global-search" placeholder="🔍 بحث بالاسم أو اليوزر..." oninput="renderUI()">
+        <input type="tel" id="main-phone" placeholder="📱 رقم الهاتف" oninput="autoFillName(this.value)">
+        <input type="text" id="main-name" placeholder="👤 اسم الزبون">
+        <div class="grid-2">
+            <input type="number" id="main-qty" placeholder="🔢 العدد">
+            <input type="number" id="main-price" placeholder="💰 السعر">
+        </div>
+        <button class="btn-primary" onclick="processSale('MAIN')">🚀 بيع وإرسال</button>
+    </div>
+
+    <div id="clients-list"></div>
+</div>
+
+<div id="customer-page">
+    <button class="btn-outline" onclick="closeCustomer()">🔙 عودة</button>
+    <div id="cust-header" style="margin-top:15px;"></div>
+    
+    <div class="card">
+        <button class="btn-success" id="btn-pay-now">✅ قبض واصل</button>
+    </div>
+
+    <div class="card">
+        <div class="grid-2">
+            <input type="number" id="sub-qty" placeholder="العدد">
+            <input type="number" id="sub-price" placeholder="السعر">
+        </div>
+        <button class="btn-danger" id="btn-sell-sub">إرسال كروت</button>
+    </div>
+
+    <h4>🕒 السجل</h4>
+    <div id="cust-logs"></div>
+</div>
+
+<script>
+    let db;
+    let currentPhone = "";
+
+    const req = indexedDB.open("WafaNet_Stable_DB", 2);
+
+    req.onupgradeneeded = e => {
+        db = e.target.result;
+        if(!db.objectStoreNames.contains("cards")) db.createObjectStore("cards", {keyPath: "u"});
+        if(!db.objectStoreNames.contains("clients")) db.createObjectStore("clients", {keyPath: "phone"});
+        if(!db.objectStoreNames.contains("logs")) db.createObjectStore("logs", {keyPath: "id", autoIncrement: true});
+    };
+
+    req.onsuccess = e => { db = e.target.result; renderUI(); };
+
+    function autoFillName(phone) {
+        if(!phone) return;
+        db.transaction("clients", "readonly").objectStore("clients").get(phone).onsuccess = e => {
+            if(e.target.result) document.getElementById('main-name').value = e.target.result.name;
+        };
+    }
+
+    async function renderUI() {
+        if(!db) return;
+        const query = document.getElementById('global-search').value.trim().toLowerCase();
+        const tx = db.transaction(["cards", "clients", "logs"], "readonly");
+        
+        tx.objectStore("cards").getAll().onsuccess = e => {
+            const cards = e.target.result;
+            document.getElementById('st-avail').innerText = cards.filter(c => c.status === "available").length;
+            document.getElementById('st-sold').innerText = cards.filter(c => c.status === "sold").length;
+        };
+
+        tx.objectStore("clients").getAll().onsuccess = e => {
+            let list = e.target.result;
+            document.getElementById('grand-total').innerText = list.reduce((s, c) => s + (c.balance || 0), 0).toFixed(2);
+            if(query) list = list.filter(c => c.name.toLowerCase().includes(query) || c.phone.includes(query));
+            document.getElementById('clients-list').innerHTML = list.map(c => `
+                <div class="client-row" onclick="showCustomer('${c.phone}')">
+                    <div><b>${c.name}</b><br><small>${c.phone}</small></div>
+                    <div class="balance-val">${(c.balance || 0).toFixed(2)}</div>
+                </div>
+            `).join('');
+        };
+    }
+
+    function clearAllData() {
+        if(confirm("تحذير: سيتم حذف جميع الكروت والديون والأسماء نهائياً! هل تريد الاستمرار؟")) {
+            if(confirm("تأكيد أخير: هل أنت متأكد من مسح كل البيانات؟")) {
+                const tx = db.transaction(["cards", "clients", "logs"], "readwrite");
+                tx.objectStore("cards").clear();
+                tx.objectStore("clients").clear();
+                tx.objectStore("logs").clear();
+                tx.oncomplete = () => {
+                    alert("تم تنظيف قاعدة البيانات بالكامل.");
+                    location.reload();
+                };
+            }
+        }
+    }
+
+    function showCustomer(phone) {
+        currentPhone = phone;
+        const tx = db.transaction(["clients", "logs"], "readonly");
+        tx.objectStore("clients").get(phone).onsuccess = e => {
+            const cl = e.target.result;
+            tx.objectStore("logs").getAll().onsuccess = el => {
+                const logs = el.target.result.filter(l => l.phone === phone).reverse();
+                document.getElementById('cust-header').innerHTML = `
+                    <div class="total-debt-box">
+                        <b>${cl.name}</b><br>
+                        <span>${cl.balance.toFixed(2)} شيكل</span>
+                    </div>`;
+                
+                document.getElementById('btn-pay-now').onclick = () => {
+                    const amt = parseFloat(prompt("المبلغ الواصل:"));
+                    if(isNaN(amt)) return;
+                    const tx2 = db.transaction(["clients", "logs"], "readwrite");
+                    tx2.objectStore("clients").get(phone).onsuccess = e2 => {
+                        let c = e2.target.result; c.balance -= amt;
+                        tx2.objectStore("clients").put(c);
+                        tx2.objectStore("logs").add({ phone, type: "PAY", amount: amt, date: new Date().toLocaleString() });
+                        tx2.oncomplete = () => showCustomer(phone);
+                    };
+                };
+
+                document.getElementById('btn-sell-sub').onclick = () => processSale('SUB');
+
+                document.getElementById('cust-logs').innerHTML = logs.map(l => `
+                    <div class="card" style="border-right: 4px solid ${l.type==='SALE'?'red':'green'}">
+                        <b>${l.type==='SALE'?'🛒 بيع':'💰 قبض'} | ${l.amount} شيكل</b><br>
+                        <small>${l.date}</small>
+                        ${l.cards ? `<pre>${l.cards}</pre>` : ''}
+                    </div>
+                `).join('');
+                document.getElementById('customer-page').style.display = 'block';
+            };
+        };
+    }
+
+    function processSale(mode) {
+        let phone = (mode==='MAIN') ? document.getElementById('main-phone').value : currentPhone;
+        let name = (mode==='MAIN') ? document.getElementById('main-name').value : "";
+        let qty = parseInt(document.getElementById(mode==='MAIN'?'main-qty':'sub-qty').value);
+        let price = parseFloat(document.getElementById(mode==='MAIN'?'main-price':'sub-price').value) || 0;
+
+        if(!phone || !qty) return alert("أكمل البيانات");
+
+        const tx = db.transaction(["cards", "clients", "logs"], "readwrite");
+        tx.objectStore("cards").getAll().onsuccess = e => {
+            const avail = e.target.result.filter(c => c.status === 'available');
+            if(avail.length < qty) return alert("المخزن فارغ!");
+            
+            let msg = ""; 
+            let raw = "";
+            for(let i=0; i<qty; i++) {
+                let c = avail[i]; c.status = "sold";
+                tx.objectStore("cards").put(c);
+                let line = `${c.u}\n${c.p}\n`; 
+                msg += line; raw += line;
+            }
+
+            tx.objectStore("clients").get(phone).onsuccess = ev => {
+                let cl = ev.target.result || { phone, name: name || 'زبون جديد', balance: 0 };
+                cl.balance += price;
+                tx.objectStore("clients").put(cl);
+                tx.objectStore("logs").add({ phone, type: "SALE", amount: price, cards: raw, date: new Date().toLocaleString() });
+                tx.oncomplete = () => {
+                    renderUI(); if(mode!=='MAIN') showCustomer(phone);
+                    window.location.href = `sms:${phone}?body=${encodeURIComponent(msg.trim())}`;
+                };
+            };
+        };
+    }
+
+    function loadTXT(input) {
+        if(!input.files[0]) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const fullText = e.target.result;
+            const lines = fullText.split(/\r?\n/);
+            const tx = db.transaction("cards", "readwrite");
+            const store = tx.objectStore("cards");
+            let added = 0;
+
+            for (let i = 0; i < lines.length; i++) {
+                let currentLine = lines[i].trim();
+                if (!currentLine) continue;
+                
+                let parts = currentLine.split(';');
+                if (parts.length >= 2) {
+                    let user = parts[0].trim();
+                    let pass = parts[1].trim();
+                    
+                    if (/^[A-Za-z]/.test(user) && /^\d+$/.test(pass)) {
+                        store.add({u: user, p: pass, status: "available"});
+                        added++;
+                    }
+                }
+            }
+            tx.oncomplete = () => { 
+                alert(`تم شحن ${added} كرت بنجاح من الملف!`); 
+                renderUI(); 
+            };
+        };
+        reader.readAsText(input.files[0]);
+    }
+
+    async function exportBackup() {
+        const tx = db.transaction(["cards", "clients", "logs"], "readonly");
+        const data = {
+            cards: await new Promise(r => tx.objectStore("cards").getAll().onsuccess = e => r(e.target.result)),
+            clients: await new Promise(r => tx.objectStore("clients").getAll().onsuccess = e => r(e.target.result)),
+            logs: await new Promise(r => tx.objectStore("logs").getAll().onsuccess = e => r(e.target.result))
+        };
+        const blob = new Blob([JSON.stringify(data)], {type: "application/json"});
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `WafaNet_Backup.json`;
+        a.click();
+    }
+
+    function importBackup(input) {
+        const reader = new FileReader();
+        reader.onload = async e => {
+            const data = JSON.parse(e.target.result);
+            const tx = db.transaction(["cards", "clients", "logs"], "readwrite");
+            data.cards.forEach(c => tx.objectStore("cards").put(c));
+            data.clients.forEach(cl => tx.objectStore("clients").put(cl));
+            data.logs.forEach(l => tx.objectStore("logs").put(l));
+            tx.oncomplete = () => { alert("تم الاسترجاع!"); renderUI(); };
+        };
+        reader.readAsText(input.files[0]);
+    }
+
+    function closeCustomer() { document.getElementById('customer-page').style.display = 'none'; renderUI(); }
+</script>
+</body>
+</html>
