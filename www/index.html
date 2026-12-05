@@ -350,22 +350,35 @@
             const jsonStr = JSON.stringify(data, null, 2);
             const fileName = `WafaNet_Backup_${new Date().toISOString().slice(0, 10)}.json`;
 
-            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
-                const { Filesystem, Directory, Encoding } = window.Capacitor.Plugins.Filesystem;
+            const fsPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
 
-                if (Filesystem.requestPermissions) {
-                    await Filesystem.requestPermissions();
+            if (fsPlugin && typeof fsPlugin.writeFile === "function") {
+                const Directory = (fsPlugin.Directory) || { ExternalStorage: "EXTERNAL_STORAGE", Documents: "DOCUMENTS" };
+                const Encoding = (fsPlugin.Encoding) || { UTF8: "utf8" };
+
+                try {
+                    await fsPlugin.writeFile({
+                        path: `Download/${fileName}`,
+                        data: jsonStr,
+                        directory: Directory.ExternalStorage,
+                        encoding: Encoding.UTF8,
+                        recursive: true
+                    });
+
+                    alert(`تم حفظ النسخة الاحتياطية في مجلد التنزيلات (Download):\n${fileName}`);
+                    return;
+                } catch (dlErr) {
+                    await fsPlugin.writeFile({
+                        path: fileName,
+                        data: jsonStr,
+                        directory: Directory.Documents,
+                        encoding: Encoding.UTF8,
+                        recursive: true
+                    });
+
+                    alert(`تم حفظ النسخة في مجلد المستندات (Documents):\n${fileName}`);
+                    return;
                 }
-
-                await Filesystem.writeFile({
-                    path: fileName,
-                    data: jsonStr,
-                    directory: Directory.Documents,
-                    encoding: Encoding.UTF8
-                });
-
-                alert(`تم حفظ النسخة الاحتياطية بنجاح في مجلد المستندات (Documents):\n${fileName}`);
-                return;
             }
 
             const blob = new Blob([jsonStr], { type: "application/json" });
