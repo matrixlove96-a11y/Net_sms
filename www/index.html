@@ -339,17 +339,47 @@
     }
 
     async function exportBackup() {
-        const tx = db.transaction(["cards", "clients", "logs"], "readonly");
-        const data = {
-            cards: await new Promise(r => tx.objectStore("cards").getAll().onsuccess = e => r(e.target.result)),
-            clients: await new Promise(r => tx.objectStore("clients").getAll().onsuccess = e => r(e.target.result)),
-            logs: await new Promise(r => tx.objectStore("logs").getAll().onsuccess = e => r(e.target.result))
-        };
-        const blob = new Blob([JSON.stringify(data)], {type: "application/json"});
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `WafaNet_Backup.json`;
-        a.click();
+        try {
+            const tx = db.transaction(["cards", "clients", "logs"], "readonly");
+            const data = {
+                cards: await new Promise(r => tx.objectStore("cards").getAll().onsuccess = e => r(e.target.result)),
+                clients: await new Promise(r => tx.objectStore("clients").getAll().onsuccess = e => r(e.target.result)),
+                logs: await new Promise(r => tx.objectStore("logs").getAll().onsuccess = e => r(e.target.result))
+            };
+
+            const jsonStr = JSON.stringify(data, null, 2);
+            const fileName = `WafaNet_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+
+            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+                const { Filesystem, Directory, Encoding } = window.Capacitor.Plugins.Filesystem;
+
+                if (Filesystem.requestPermissions) {
+                    await Filesystem.requestPermissions();
+                }
+
+                await Filesystem.writeFile({
+                    path: fileName,
+                    data: jsonStr,
+                    directory: Directory.Documents,
+                    encoding: Encoding.UTF8
+                });
+
+                alert(`تم حفظ النسخة الاحتياطية بنجاح في مجلد المستندات (Documents):\n${fileName}`);
+                return;
+            }
+
+            const blob = new Blob([jsonStr], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (err) {
+            alert("حدث خطأ أثناء حفظ النسخة الاحتياطية: " + (err.message || err));
+        }
     }
 
     function importBackup(input) {
